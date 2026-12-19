@@ -3,8 +3,12 @@ module.exports = {
 
   // إعدادات بانل الخريطة والقوانين
   infoPanel: {
-    color: '#2b2d31',
-    image: '', // ضع رابط صورة هنا اختيارياً مثل: 'https://example.com/banner.png'
+    panelTitle: '📌 الأقسام الأساسية',
+    panelDescription: 'هنا تلقون أهم الأشياء، اختاروا اللي تبغونه من القائمة بالأسفل.',
+    color: '#2b2d31', // قريب من الطابع الداكن للصور
+    // ملاحظة: الرابط الذي أرسلته رابط رسالة (channels/@me)، وليس رابط صورة مباشر.
+    // استبدله برابط مباشر يبدأ بـ https://cdn.discordapp.com/attachments/...
+    image: '',
     placeholder: 'أختر بين الأقسام الأساسية',
     mapTitle: '🌐 خريطة السيرفر',
     mapText: `╔═══『 🌐・خَـرِيـطَـة الـسِـيـرفَـر 』═══╗
@@ -121,8 +125,9 @@ module.exports = {
   ticketPanel: {
     title: '🎟️ مركز التذاكر والدعم',
     description: 'اختر القسم المناسب من القائمة بالأسفل لفتح تذكرة جديدة.',
-    color: '#5865f2',
-    image: '', // رابط صورة البانل الرئيسي للتذاكر (اختياري)
+    color: '#343a46', // متناسق مع ألوان الصورة الداكنة
+    image:
+      'https://cdn.discordapp.com/attachments/1563453457367699487/1583966249451520040/rn_image_picker_lib_temp_d08ecdca-1921-47c2-bfed-8b95e4b5eeb4.png?ex=6b284f06&is=6b26fd86&hm=21779e94fce4331ed36efaff8009ebd99c3970f32a5d084af085f94da4760b8b&',
     placeholder: 'اختر نوع التذكرة...'
   },
 
@@ -131,30 +136,21 @@ module.exports = {
       label: 'الدعم الفني',
       description: 'للإبلاغ عن مشكلة أو الإبلاغ عن شخص',
       emoji: '🛠️',
-      color: '#3498db',
-      image: '', // صورة داخل التذكرة (اختياري)
-      categoryId: 'CATEGORY_ID_SUPPORT', // ضع ID الكاتيجوري
-      staffRoleId: 'ROLE_ID_SUPPORT', // رتبة الدعم الفني
-      welcomeMessage: 'أهلاً بك في **الدعم الفني** 👋\nاشرح مشكلتك أو الشخص الذي تريد الإبلاغ عنه بالتفصيل مع الأدلة.'
-    },
-    girls_verify: {
-      label: 'توثيق بنات',
-      description: 'للبنات فقط إذا بنت تبغي توثق حالها',
-      emoji: '👑',
-      color: '#e91e63',
-      image: '', // صورة داخل التذكرة (اختياري)
-      categoryId: 'CATEGORY_ID_GIRLS', // ضع ID الكاتيجوري
-      staffRoleId: 'ROLE_ID_GIRLS_STAFF', // رتبة مسؤولة التوثيق
-      welcomeMessage: 'أهلاً بك في قسم **توثيق البنات** 💗\nهذا القسم مخصص للبنات فقط لإتمام التوثيق وفق نظام السيرفر.'
+      color: '#4a5568',
+      image: '',
+      categoryId: 'CATEGORY_ID_SUPPORT',
+      staffRoleId: 'ROLE_ID_SUPPORT',
+      welcomeMessage:
+        'أهلاً بك في **الدعم الفني** 👋\nاشرح مشكلتك أو الشخص الذي تريد الإبلاغ عنه بالتفصيل مع الأدلة.'
     },
     rewards: {
       label: 'استلام الجوائز',
       description: 'إذا فزت بجائزة تقدر تستلمها من هون',
       emoji: '🎁',
-      color: '#f1c40f',
-      image: '', // صورة داخل التذكرة (اختياري)
-      categoryId: 'CATEGORY_ID_REWARDS', // ضع ID الكاتيجوري
-      staffRoleId: 'ROLE_ID_REWARDS_STAFF', // رتبة الإدارة / الجوائز
+      color: '#6b7280',
+      image: '',
+      categoryId: 'CATEGORY_ID_REWARDS',
+      staffRoleId: 'ROLE_ID_REWARDS_STAFF',
       welcomeMessage: 'مبروك الفوز 🎉\nأرسل إثبات الفوز أو اسم المسابقة لاستلام جائزتك.'
     }
   }
