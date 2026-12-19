@@ -56,19 +56,30 @@ client.once('ready', async () => {
   }
 });
 
-// دالة مساعدة للتحقق من صحة لون الـ HEX
+// التحقق من صحة لون الـ HEX
 function safeColor(hex, fallback = '#2b2d31') {
   return /^#?[0-9A-Fa-f]{6}$/.test(hex || '') ? hex : fallback;
 }
 
-// بناء بانل الخريطة والقوانين
+// التحقق من أن الرابط صورة مباشرة وليس رابط رسالة في ديسكورد
+function isDirectImageUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  if (!url.startsWith('http://') && !url.startsWith('https://')) return false;
+  if (url.includes('discord.com/channels/')) return false;
+  return true;
+}
+
+// بناء بانل الخريطة والقوانين (مختصر في الروم، والمحتوى يظهر عند الاختيار)
 function buildInfoPanel() {
   const embed = new EmbedBuilder()
-    .setTitle(config.infoPanel.mapTitle)
-    .setDescription(config.infoPanel.mapText)
+    .setTitle(config.infoPanel.panelTitle || '📌 الأقسام الأساسية')
+    .setDescription(
+      config.infoPanel.panelDescription ||
+        'هنا تلقون أهم الأشياء، اختاروا اللي تبغونه من القائمة بالأسفل.'
+    )
     .setColor(safeColor(config.infoPanel.color, '#2b2d31'));
 
-  if (config.infoPanel.image && config.infoPanel.image.startsWith('http')) {
+  if (isDirectImageUrl(config.infoPanel.image)) {
     embed.setImage(config.infoPanel.image);
   }
 
@@ -99,9 +110,9 @@ function buildTicketPanel() {
   const embed = new EmbedBuilder()
     .setTitle(config.ticketPanel.title)
     .setDescription(config.ticketPanel.description)
-    .setColor(safeColor(config.ticketPanel.color, '#5865f2'));
+    .setColor(safeColor(config.ticketPanel.color, '#343a46'));
 
-  if (config.ticketPanel.image && config.ticketPanel.image.startsWith('http')) {
+  if (isDirectImageUrl(config.ticketPanel.image)) {
     embed.setImage(config.ticketPanel.image);
   }
 
@@ -154,7 +165,7 @@ client.on('interactionCreate', async (interaction) => {
           embed.setTitle(config.infoPanel.rulesTitle).setDescription(config.infoPanel.rulesText);
         }
 
-        if (config.infoPanel.image && config.infoPanel.image.startsWith('http')) {
+        if (isDirectImageUrl(config.infoPanel.image)) {
           embed.setImage(config.infoPanel.image);
         }
 
@@ -170,10 +181,11 @@ client.on('interactionCreate', async (interaction) => {
         const isValidCategoryId = /^\d{17,20}$/.test(cat.categoryId || '');
         const isValidStaffRoleId = /^\d{17,20}$/.test(cat.staffRoleId || '');
 
-        const safeName = `${selectedKey}-${interaction.user.username}`
-          .toLowerCase()
-          .replace(/[^a-z0-9-]/g, '')
-          .slice(0, 90) || `ticket-${interaction.user.id.slice(-4)}`;
+        const safeName =
+          `${selectedKey}-${interaction.user.username}`
+            .toLowerCase()
+            .replace(/[^a-z0-9-]/g, '')
+            .slice(0, 90) || `ticket-${interaction.user.id.slice(-4)}`;
 
         const existing = interaction.guild.channels.cache.find(
           (c) => c.name === safeName && (!isValidCategoryId || c.parentId === cat.categoryId)
@@ -223,10 +235,10 @@ client.on('interactionCreate', async (interaction) => {
         const ticketEmbed = new EmbedBuilder()
           .setTitle(`${cat.emoji || '🎟️'} ${cat.label}`)
           .setDescription(cat.welcomeMessage)
-          .setColor(safeColor(cat.color, '#5865f2'))
+          .setColor(safeColor(cat.color, '#343a46'))
           .setFooter({ text: `فتحها: ${interaction.user.tag}` });
 
-        if (cat.image && cat.image.startsWith('http')) {
+        if (isDirectImageUrl(cat.image)) {
           ticketEmbed.setImage(cat.image);
         }
 
