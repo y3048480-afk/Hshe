@@ -28,15 +28,15 @@ const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
 
-// التحقق من وجود المتغيرات الأساسية قبل التشغيل
-if (!process.env.TOKEN || !process.env.CLIENT_ID) {
-  console.error('❌ تأكد من إضافة TOKEN و CLIENT_ID في المتغيرات (.env)');
+// التحقق من وجود التوكن فقط
+if (!process.env.TOKEN) {
+  console.error('❌ تأكد من إضافة TOKEN في المتغيرات على الاستضافة أو ملف .env');
   process.exit(1);
 }
 
-// تسجيل أوامر السلاش عند التشغيل
+// تسجيل أوامر السلاش تلقائياً باستخدام client.user.id
 client.once('ready', async () => {
-  console.log(`✅ Logged in as ${client.user.tag}`);
+  console.log(`✅ Logged in as ${client.user.tag} (${client.user.id})`);
 
   const commands = [
     new SlashCommandBuilder()
@@ -49,7 +49,7 @@ client.once('ready', async () => {
 
   try {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
-    await rest.put(Routes.applicationCommands(process.env.CLIENT_ID), { body: commands });
+    await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
     console.log('✅ Slash commands registered successfully.');
   } catch (err) {
     console.error('❌ Failed to register slash commands:', err);
