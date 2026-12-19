@@ -15,13 +15,24 @@ const {
 } = require('discord.js');
 const config = require('./config');
 
-const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent
-  ]
+// منع توقف البوت عند أي خطأ غير متوقع وطباعة السبب في الكونسول
+process.on('unhandledRejection', (err) => {
+  console.error('❌ Unhandled Rejection:', err);
 });
+
+process.on('uncaughtException', (err) => {
+  console.error('❌ Uncaught Exception:', err);
+});
+
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds]
+});
+
+// التحقق من وجود المتغيرات الأساسية قبل التشغيل
+if (!process.env.TOKEN || !process.env.CLIENT_ID) {
+  console.error('❌ تأكد من إضافة TOKEN و CLIENT_ID في المتغيرات (.env)');
+  process.exit(1);
+}
 
 // تسجيل أوامر السلاش عند التشغيل
 client.once('ready', async () => {
@@ -36,23 +47,34 @@ client.once('ready', async () => {
       .setDescription('إرسال بانل التذاكر الاحترافي')
   ].map((cmd) => cmd.toJSON());
 
-  const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
-  await rest.put(Routes.applicationCommands(process.env.CLIENT_ID), { body: commands });
+  try {
+    const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
+    await rest.put(Routes.applicationCommands(process.env.CLIENT_ID), { body: commands });
+    console.log('✅ Slash commands registered successfully.');
+  } catch (err) {
+    console.error('❌ Failed to register slash commands:', err);
+  }
 });
 
+// دالة مساعدة للتحقق من صحة لون الـ HEX
+function safeColor(hex, fallback = '#2b2d31') {
+  return /^#?[0-9A-Fa-f]{6}$/.test(hex || '') ? hex : fallback;
+}
+
+// بناء بانل الخريطة والقوانين
 function buildInfoPanel() {
   const embed = new EmbedBuilder()
     .setTitle(config.infoPanel.mapTitle)
     .setDescription(config.infoPanel.mapText)
-    .setColor(config.infoPanel.color);
+    .setColor(safeColor(config.infoPanel.color, '#2b2d31'));
 
-  if (config.infoPanel.image) {
+  if (config.infoPanel.image && config.infoPanel.image.startsWith('http')) {
     embed.setImage(config.infoPanel.image);
   }
 
   const menu = new StringSelectMenuBuilder()
     .setCustomId('info_select')
-    .setPlaceholder(config.infoPanel.placeholder)
+    .setPlaceholder(config.infoPanel.placeholder || 'أختر بين الأقسام الأساسية')
     .addOptions([
       {
         label: 'الخريطة',
@@ -72,13 +94,14 @@ function buildInfoPanel() {
   return { embeds: [embed], components: [row] };
 }
 
+// بناء بانل التذاكر
 function buildTicketPanel() {
   const embed = new EmbedBuilder()
     .setTitle(config.ticketPanel.title)
     .setDescription(config.ticketPanel.description)
-    .setColor(config.ticketPanel.color);
+    .setColor(safeColor(config.ticketPanel.color, '#5865f2'));
 
-  if (config.ticketPanel.image) {
+  if (config.ticketPanel.image && config.ticketPanel.image.startsWith('http')) {
     embed.setImage(config.ticketPanel.image);
   }
 
@@ -91,155 +114,158 @@ function buildTicketPanel() {
 
   const menu = new StringSelectMenuBuilder()
     .setCustomId('ticket_select')
-    .setPlaceholder(config.ticketPanel.placeholder)
+    .setPlaceholder(config.ticketPanel.placeholder || 'اختر نوع التذكرة...')
     .addOptions(options);
 
   const row = new ActionRowBuilder().addComponents(menu);
   return { embeds: [embed], components: [row] };
 }
 
-// أوامر البريفكس السريعة (اختياري)
-client.on('messageCreate', async (message) => {
-  if (message.author.bot || !message.guild) return;
-  if (!message.member.permissions.has(PermissionsBitField.Flags.Administrator)) return;
-
-  if (message.content === `${config.prefix}setup-info`) {
-    await message.channel.send(buildInfoPanel());
-  } else if (message.content === `${config.prefix}setup-ticket`) {
-    await message.channel.send(buildTicketPanel());
-  }
-});
-
-// التفاعل مع السلاش، السلكت منيو، والأزرار
+// التفاعل مع أوامر السلاش، السلكت منيو، والأزرار
 client.on('interactionCreate', async (interaction) => {
-  if (interaction.isChatInputCommand()) {
-    if (!interaction.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
-      return interaction.reply({ content: '❌ هذا الأمر للإدارة فقط.', ephemeral: true });
-    }
-    if (interaction.commandName === 'setup-info') {
-      await interaction.channel.send(buildInfoPanel());
-      return interaction.reply({ content: '✅ تم إرسال بانل الخريطة والقوانين.', ephemeral: true });
-    }
-    if (interaction.commandName === 'setup-ticket') {
-      await interaction.channel.send(buildTicketPanel());
-      return interaction.reply({ content: '✅ تم إرسال بانل التذاكر.', ephemeral: true });
-    }
-  }
-
-  if (interaction.isStringSelectMenu()) {
-    // قائمة الخريطة والقوانين
-    if (interaction.customId === 'info_select') {
-      const choice = interaction.values[0];
-      const embed = new EmbedBuilder().setColor(config.infoPanel.color);
-
-      if (choice === 'map') {
-        embed.setTitle(config.infoPanel.mapTitle).setDescription(config.infoPanel.mapText);
-      } else if (choice === 'rules') {
-        embed.setTitle(config.infoPanel.rulesTitle).setDescription(config.infoPanel.rulesText);
+  try {
+    // 1) أوامر السلاش
+    if (interaction.isChatInputCommand()) {
+      if (!interaction.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
+        return interaction.reply({ content: '❌ هذا الأمر للإدارة فقط.', ephemeral: true });
       }
 
-      if (config.infoPanel.image) {
-        embed.setImage(config.infoPanel.image);
+      if (interaction.commandName === 'setup-info') {
+        await interaction.channel.send(buildInfoPanel());
+        return interaction.reply({ content: '✅ تم إرسال بانل الخريطة والقوانين.', ephemeral: true });
       }
 
-      return interaction.reply({ embeds: [embed], ephemeral: true });
+      if (interaction.commandName === 'setup-ticket') {
+        await interaction.channel.send(buildTicketPanel());
+        return interaction.reply({ content: '✅ تم إرسال بانل التذاكر.', ephemeral: true });
+      }
     }
 
-    // قائمة فتح التذاكر
-    if (interaction.customId === 'ticket_select') {
-      const selectedKey = interaction.values[0];
-      const cat = config.ticketCategories[selectedKey];
-      if (!cat) return;
+    // 2) القوائم المنسدلة (Select Menu)
+    if (interaction.isStringSelectMenu()) {
+      // قائمة الخريطة والقوانين
+      if (interaction.customId === 'info_select') {
+        const choice = interaction.values[0];
+        const embed = new EmbedBuilder().setColor(safeColor(config.infoPanel.color, '#2b2d31'));
 
-      // منع فتح أكثر من تذكرة بنفس الاسم للمستخدم (اختياري)
-      const safeName = `${selectedKey}-${interaction.user.username}`
-        .toLowerCase()
-        .replace(/[^a-z0-9-]/g, '')
-        .slice(0, 90);
+        if (choice === 'map') {
+          embed.setTitle(config.infoPanel.mapTitle).setDescription(config.infoPanel.mapText);
+        } else if (choice === 'rules') {
+          embed.setTitle(config.infoPanel.rulesTitle).setDescription(config.infoPanel.rulesText);
+        }
 
-      const existing = interaction.guild.channels.cache.find(
-        (c) => c.name === safeName && c.parentId === cat.categoryId
-      );
-      if (existing) {
+        if (config.infoPanel.image && config.infoPanel.image.startsWith('http')) {
+          embed.setImage(config.infoPanel.image);
+        }
+
+        return interaction.reply({ embeds: [embed], ephemeral: true });
+      }
+
+      // قائمة فتح التذاكر
+      if (interaction.customId === 'ticket_select') {
+        const selectedKey = interaction.values[0];
+        const cat = config.ticketCategories[selectedKey];
+        if (!cat) return;
+
+        const isValidCategoryId = /^\d{17,20}$/.test(cat.categoryId || '');
+        const isValidStaffRoleId = /^\d{17,20}$/.test(cat.staffRoleId || '');
+
+        const safeName = `${selectedKey}-${interaction.user.username}`
+          .toLowerCase()
+          .replace(/[^a-z0-9-]/g, '')
+          .slice(0, 90) || `ticket-${interaction.user.id.slice(-4)}`;
+
+        const existing = interaction.guild.channels.cache.find(
+          (c) => c.name === safeName && (!isValidCategoryId || c.parentId === cat.categoryId)
+        );
+        if (existing) {
+          return interaction.reply({
+            content: `⚠️ لديك تذكرة مفتوحة بالفعل: ${existing}`,
+            ephemeral: true
+          });
+        }
+
+        const permissionOverwrites = [
+          {
+            id: interaction.guild.id,
+            deny: [PermissionsBitField.Flags.ViewChannel]
+          },
+          {
+            id: interaction.user.id,
+            allow: [
+              PermissionsBitField.Flags.ViewChannel,
+              PermissionsBitField.Flags.SendMessages,
+              PermissionsBitField.Flags.AttachFiles,
+              PermissionsBitField.Flags.ReadMessageHistory
+            ]
+          }
+        ];
+
+        if (isValidStaffRoleId) {
+          permissionOverwrites.push({
+            id: cat.staffRoleId,
+            allow: [
+              PermissionsBitField.Flags.ViewChannel,
+              PermissionsBitField.Flags.SendMessages,
+              PermissionsBitField.Flags.AttachFiles,
+              PermissionsBitField.Flags.ReadMessageHistory
+            ]
+          });
+        }
+
+        const channel = await interaction.guild.channels.create({
+          name: safeName,
+          type: ChannelType.GuildText,
+          parent: isValidCategoryId ? cat.categoryId : null,
+          permissionOverwrites
+        });
+
+        const ticketEmbed = new EmbedBuilder()
+          .setTitle(`${cat.emoji || '🎟️'} ${cat.label}`)
+          .setDescription(cat.welcomeMessage)
+          .setColor(safeColor(cat.color, '#5865f2'))
+          .setFooter({ text: `فتحها: ${interaction.user.tag}` });
+
+        if (cat.image && cat.image.startsWith('http')) {
+          ticketEmbed.setImage(cat.image);
+        }
+
+        const closeRow = new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId('close_ticket')
+            .setLabel('إغلاق التذكرة')
+            .setEmoji('🔒')
+            .setStyle(ButtonStyle.Danger)
+        );
+
+        await channel.send({
+          content: `${interaction.user}${isValidStaffRoleId ? ` <@&${cat.staffRoleId}>` : ''}`,
+          embeds: [ticketEmbed],
+          components: [closeRow]
+        });
+
         return interaction.reply({
-          content: `⚠️ لديك تذكرة مفتوحة بالفعل: ${existing}`,
+          content: `✅ تم إنشاء تذكرتك بنجاح: ${channel}`,
           ephemeral: true
         });
       }
-
-      const permissionOverwrites = [
-        {
-          id: interaction.guild.id,
-          deny: [PermissionsBitField.Flags.ViewChannel]
-        },
-        {
-          id: interaction.user.id,
-          allow: [
-            PermissionsBitField.Flags.ViewChannel,
-            PermissionsBitField.Flags.SendMessages,
-            PermissionsBitField.Flags.AttachFiles,
-            PermissionsBitField.Flags.ReadMessageHistory
-          ]
-        }
-      ];
-
-      if (cat.staffRoleId && cat.staffRoleId !== 'ROLE_ID_SUPPORT') {
-        permissionOverwrites.push({
-          id: cat.staffRoleId,
-          allow: [
-            PermissionsBitField.Flags.ViewChannel,
-            PermissionsBitField.Flags.SendMessages,
-            PermissionsBitField.Flags.AttachFiles,
-            PermissionsBitField.Flags.ReadMessageHistory
-          ]
-        });
-      }
-
-      const channel = await interaction.guild.channels.create({
-        name: safeName,
-        type: ChannelType.GuildText,
-        parent: cat.categoryId !== 'CATEGORY_ID_SUPPORT' ? cat.categoryId : null,
-        permissionOverwrites
-      });
-
-      const ticketEmbed = new EmbedBuilder()
-        .setTitle(`${cat.emoji} ${cat.label}`)
-        .setDescription(cat.welcomeMessage)
-        .setColor(cat.color)
-        .setFooter({ text: `فتحها: ${interaction.user.tag}` });
-
-      if (cat.image) {
-        ticketEmbed.setImage(cat.image);
-      }
-
-      const closeRow = new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setCustomId('close_ticket')
-          .setLabel('إغلاق التذكرة')
-          .setEmoji('🔒')
-          .setStyle(ButtonStyle.Danger)
-      );
-
-      await channel.send({
-        content: `${interaction.user}${cat.staffRoleId ? ` <@&${cat.staffRoleId}>` : ''}`,
-        embeds: [ticketEmbed],
-        components: [closeRow]
-      });
-
-      return interaction.reply({
-        content: `✅ تم إنشاء تذكرتك بنجاح: ${channel}`,
-        ephemeral: true
-      });
     }
-  }
 
-  // زر إغلاق التذكرة
-  if (interaction.isButton() && interaction.customId === 'close_ticket') {
-    await interaction.reply('🔒 سيتم إغلاق التذكرة خلال 5 ثوانٍ...');
-    setTimeout(() => {
-      interaction.channel.delete().catch(() => {});
-    }, 5000);
+    // 3) زر إغلاق التذكرة
+    if (interaction.isButton() && interaction.customId === 'close_ticket') {
+      await interaction.reply('🔒 سيتم إغلاق التذكرة خلال 5 ثوانٍ...');
+      setTimeout(() => {
+        interaction.channel.delete().catch(() => {});
+      }, 5000);
+    }
+  } catch (err) {
+    console.error('❌ Interaction Error:', err);
+    if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
+      interaction.reply({ content: '❌ حدث خطأ أثناء تنفيذ الأمر.', ephemeral: true }).catch(() => {});
+    }
   }
 });
 
-client.login(process.env.TOKEN);
+client.login(process.env.TOKEN).catch((err) => {
+  console.error('❌ فشل تسجيل الدخول (تأكد من TOKEN):', err);
+});
